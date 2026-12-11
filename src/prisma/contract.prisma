@@ -14,6 +14,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   posts         Post[]
+  agents        Agent[]
 
   @@map("user")
 }
@@ -75,4 +76,23 @@ model Post {
   authorId  String
   createdAt DateTime           @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt
+}
+
+model Agent {
+  id              String                @id @onCreate(cuid(2))
+  userId          String
+  templateId      String?
+  name            String
+  description     String                @default("")
+  icon            String                @default("🤖")
+  welcomeMessage  String                @default("")
+  starterPrompts  Json(storage: jsonb)  @default(json`[]`)
+  draftDefinition Json(storage: jsonb)
+  canvas          Json(storage: jsonb)  @default(json`{}`)
+  createdAt       temporal.CreatedAt
+  updatedAt       temporal.UpdatedAt
+  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("agent")
 }
