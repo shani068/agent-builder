@@ -1,47 +1,21 @@
 import type { BuilderDefinition } from "@/modules/workflows/lib/schema";
 
+// The editor supports one Start → Agent → End path. Disconnected drafts can
+// still be saved, but they must never run with implicit or extra connections.
 export function validateGraph(def: BuilderDefinition) {
-  const starts = def.nodes.filter((n) => n.type === "start");
-  const ends = def.nodes.filter((n) => n.type === "end");
-
-  if (starts.length !== 1) {
-    throw new Error("Workflow needs exactly one Start node");
+  const start = def.nodes.find((node) => node.type === "start");
+  const agent = def.nodes.find((node) => node.type === "agent");
+  const end = def.nodes.find((node) => node.type === "end");
+  if (!start || !agent || !end || def.nodes.length !== 3) {
+    throw new Error("Workflow needs one Start, one Agent and one End node.");
   }
-
-  if (ends.length !== 1) {
-    throw new Error("Workflow needs exactly one End node");
+  const ids = new Set(def.nodes.map((node) => node.id));
+  if (ids.size !== 3 || ids.has("__start__") || ids.has("__end__") || def.entryNodeId !== start.id) {
+    throw new Error("Invalid workflow node IDs or entry point.");
   }
-
-  const startId = starts[0].id;
-  const endId = ends[0].id;
-  const nodeIds = new Set(def.nodes.map((n) => n.id));
-
-  for (const edge of def.edges) {
-    if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) {
-      throw new Error("Edge points to unknown node");
-    }
+  const connected = (from: string, to: string) =>
+    def.edges.some((edge) => edge.source === from && edge.target === to);
+  if (def.edges.length !== 2 || !connected(start.id, agent.id) || !connected(agent.id, end.id)) {
+    throw new Error("Connect Start to Agent and Agent to End before testing.");
   }
-
-  let current = startId;
-  const visited = new Set<string>();
-
-  while (current !== endId) {
-    if (visited.has(current)) {
-      throw new Error("Workflow has a cycle");
-    }
-    visited.add(current);
-
-    const next = def.edges.find((e) => e.source === current);
-    if (!next) {
-      throw new Error("No path from Start to End");
-    }
-    current = next.target;
-  }
-
-  const agents = def.nodes.filter((n) => n.type === "agent");
-  if (agents.length === 0) {
-    throw new Error("Workflow needs at least one Agent node");
-  }
-
-  return true;
 }

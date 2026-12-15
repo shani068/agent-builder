@@ -30,15 +30,17 @@ export function createGithubTools(token: string | null, defaults: GithubDefaults
         return "Set GitHub owner and repo in agent settings, or pass owner/repo to the tool.";
       }
 
+      const segments = path.split("/");
+      if (segments.some((part) => part === "." || part === "..")) return "Invalid file path.";
       const data = await githubFetch(
         token,
-        `/repos/${repoInfo.owner}/${repoInfo.repo}/contents/${path}`
+        `/repos/${repoInfo.owner}/${repoInfo.repo}/contents/${segments.map(encodeURIComponent).join("/")}`
       );
 
       if (data.error) return `GitHub error: ${data.error}`;
 
       if (Array.isArray(data)) {
-        return JSON.stringify(data.map((f: GithubFile) => ({ name: f.name, path: f.path, type: f.type })));
+        return JSON.stringify(data.slice(0, 100).map((f: GithubFile) => ({ name: f.name, path: f.path, type: f.type })));
       }
 
       const content = data.content
@@ -107,7 +109,7 @@ export function createGithubTools(token: string | null, defaults: GithubDefaults
 
       return JSON.stringify({
         title: data.title,
-        body: data.body,
+        body: data.body?.slice(0, 8000),
         state: data.state,
         user: data.user?.login,
         url: data.html_url,

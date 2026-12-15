@@ -1,6 +1,6 @@
 import type { StructuredTool } from "@langchain/core/tools";
 import type { AgentNodeConfig } from "@/modules/workflows/lib/schema";
-import { isCustomToolConfig } from "@/modules/builder/lib/custom-tool";
+import { customToolSchema } from "@/modules/builder/lib/custom-tool";
 import { buildCustomTool } from "./custom-http";
 import { calculatorTool } from "./calculator";
 import { readWebpageTool } from "./read-webpage";
@@ -38,15 +38,14 @@ export async function getToolsForAgent(config: AgentNodeConfig, userId: string) 
   }
 
   for (const t of config.tools) {
-    if (isCustomToolConfig(t.config)) {
-      tools.push(buildCustomTool(t.config));
+    if (t.config.type === "custom") {
+      tools.push(buildCustomTool(customToolSchema.parse(t.config)));
       continue;
     }
 
-    const builtIn = builtInTools[t.toolId] ?? githubTools[t.toolId];
-    if (builtIn) {
-      tools.push(builtIn);
-    }
+    if (Object.hasOwn(builtInTools, t.toolId)) tools.push(builtInTools[t.toolId]);
+    else if (Object.hasOwn(githubTools, t.toolId)) tools.push(githubTools[t.toolId]);
+    else throw new Error("Invalid tool configuration.");
   }
 
   return tools;

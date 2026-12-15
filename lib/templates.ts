@@ -43,6 +43,7 @@ export const agentTemplates: AgentTemplate[] = [
         "it matters, and suggest a fix. Don't comment on style unless it hides a bug.",
       limits: { maxToolCalls: 10, timeoutMs: 120000 },
       github: { owner: "", repo: "", defaultPrNumber: "" },
+      tools: [{ toolId: "github_get_pr", config: {} }, { toolId: "github_get_diff", config: {} }],
     }),
   },
   {
@@ -92,6 +93,7 @@ export const agentTemplates: AgentTemplate[] = [
         "the details. Name your sources, say when they disagree, and say clearly when you " +
         "are unsure or the information may be out of date.",
       limits: { maxToolCalls: 10, timeoutMs: 120000 },
+      tools: [{ toolId: "web_search", config: {} }, { toolId: "read_webpage", config: {} }],
     }),
   },
   {

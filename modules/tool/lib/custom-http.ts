@@ -1,9 +1,13 @@
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
+import { publicRequest } from "./public-http";
 import { toToolName, type CustomToolConfig } from "@/modules/builder/lib/custom-tool";
 
-function fillTemplate(template: string, params: Record<string, unknown>) {
-  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => String(params[key] ?? ""));
+function fillTemplate(template: string, params: Record<string, unknown>, encode = false) {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
+    const value = Object.hasOwn(params, key) ? String(params[key] ?? "") : "";
+    return encode ? encodeURIComponent(value) : value;
+  });
 }
 
 export function buildCustomTool(config: CustomToolConfig) {
@@ -25,33 +29,27 @@ export function buildCustomTool(config: CustomToolConfig) {
   }
 
   return tool(
-    async (params) => {
+    async (params, options) => {
       const values = params as Record<string, unknown>;
-      const url = fillTemplate(config.url, values);
+      const url = new URL(fillTemplate(config.url, values, true));
+      if (url.origin !== new URL(config.url).origin) throw new Error("Invalid endpoint");
       const headers: Record<string, string> = {};
 
       for (const h of config.headers) {
         if (h.key) headers[h.key] = fillTemplate(h.value, values);
       }
 
-      const options: RequestInit = {
-        method: config.method,
-        headers,
-        signal: AbortSignal.timeout(config.timeoutMs),
-      };
-
+      const timeout = AbortSignal.timeout(config.timeoutMs);
+      const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+      let body: string | undefined;
       if (config.method !== "GET" && config.body) {
-        options.body = fillTemplate(config.body, values);
+        body = config.body.replace(/\{\{(\w+)\}\}/g, (_, key) => {
+          const value = Object.hasOwn(values, key) ? values[key] : "";
+          return JSON.stringify(String(value ?? "")).slice(1, -1);
+        });
+        JSON.parse(body);
       }
-
-      const res = await fetch(url, options);
-      const text = await res.text();
-
-      if (!res.ok) {
-        return `Request failed with status ${res.status}: ${text.slice(0, 2000)}`;
-      }
-
-      return text.slice(0, 8000);
+      return publicRequest(url, config.method, headers, body, signal);
     },
     {
       name: toToolName(config.name),

@@ -11,9 +11,11 @@ export async function runAgentStream(
   history: { role: string; content: string }[],
   userMessage: string,
   userId: string,
-  onEvent: (event: RunEvent) => void
+  onEvent: (event: RunEvent) => void,
+  requestSignal: AbortSignal
 ) {
-  const graph = compileWorkflow(definition, { userId, onEvent });
+  const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(definition.limits.timeoutMs)]);
+  const graph = compileWorkflow(definition, { userId, onEvent, signal });
 
   const result = await graph.invoke(
     {
@@ -24,7 +26,7 @@ export async function runAgentStream(
       stepCount: 0,
     },
     // Stop the whole run if it takes longer than the agent's time limit.
-    { signal: AbortSignal.timeout(definition.limits.timeoutMs) }
+    { signal }
   );
 
   return result.output;

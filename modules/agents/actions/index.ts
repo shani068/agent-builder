@@ -3,7 +3,10 @@
 import { defaultDefinition, type AgentDefinition } from "@/lib/definition";
 import { getTemplate } from "@/lib/templates";
 import { requireAuth } from "@/modules/auth/actions";
+import { builderDefinitionSchema, legacyDefinitionSchema, type BuilderDefinition } from "@/modules/workflows/lib/schema";
 import { db } from "@/src/prisma/db";
+
+type DraftDefinition = AgentDefinition | BuilderDefinition;
 
 const MAX_ID_LENGTH = 64;
 
@@ -17,7 +20,7 @@ function assertId(value: unknown, label: string): asserts value is string {
  * Copies a definition into plain JSON for a jsonb column. `tools[].config` is typed
  * `unknown`, so this also drops anything JSON can't hold (undefined, functions).
  */
-function toJson(definition: AgentDefinition) {
+function toJson(definition: DraftDefinition) {
   return JSON.parse(JSON.stringify(definition));
 }
 
@@ -40,7 +43,10 @@ export async function fetchAgent(agentId: string) {
   assertId(agentId, "agent id");
   const { user } = await requireAuth();
 
-  return db.orm.public.Agent.where({ id: agentId, userId: user.id }).first();
+  const agent = await db.orm.public.Agent.where({ id: agentId, userId: user.id }).first();
+  // Fail through the query error UI instead of overwriting an unreadable draft.
+  if (agent) readDefinition(agent.draftDefinition);
+  return agent;
 }
 
 /**
@@ -59,13 +65,13 @@ export async function createBlankAgent() {
 }
 
 /** Fields of an agent the owner can change. Everything is optional; send only what changed. */
-export type AgentUpdate = {
+type AgentUpdate = {
   name?: string;
   description?: string;
   icon?: string;
   welcomeMessage?: string;
   starterPrompts?: string[];
-  draftDefinition?: AgentDefinition;
+  draftDefinition?: DraftDefinition;
   canvas?: Record<string, unknown>;
 };
 
@@ -76,9 +82,6 @@ const LIMITS = {
   welcomeMessage: 1000,
   starterPrompts: 6,
   starterPrompt: 200,
-  instructions: 20000,
-  maxToolCalls: 50,
-  timeoutMs: 600000,
   canvasBytes: 500000,
 };
 
@@ -109,51 +112,17 @@ function readStarterPrompts(value: unknown) {
     .filter((prompt) => prompt.length > 0);
 }
 
-function isIntegerInRange(value: unknown, min: number, max: number) {
-  return Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
-}
-
-/** Checks a definition sent by the client matches `AgentDefinition`. */
-function readDefinition(value: unknown): AgentDefinition {
-  const invalid = (reason: string) => new Error(`Invalid agent definition: ${reason}.`);
-
-  if (!isPlainObject(value)) throw invalid("not an object");
-  const { schemaVersion, instructions, model, tools, memory, limits, github } = value;
-
-  if (schemaVersion !== 1) throw invalid("unsupported schemaVersion");
-  readText(instructions, "Instructions", LIMITS.instructions);
-  if (!isPlainObject(model) || model.provider !== "openai" || typeof model.modelId !== "string" || !model.modelId) {
-    throw invalid("model needs provider \"openai\" and a modelId");
+function readDefinition(value: unknown): DraftDefinition {
+  if (!isPlainObject(value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2)) {
+    throw new Error("Invalid agent definition: unsupported schemaVersion.");
   }
-  if (
-    !Array.isArray(tools) ||
-    !tools.every((tool) => isPlainObject(tool) && typeof tool.toolId === "string" && isPlainObject(tool.config))
-  ) {
-    throw invalid("each tool needs a toolId and a config object");
+  const schema = value.schemaVersion === 1 ? legacyDefinitionSchema : builderDefinitionSchema;
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    throw new Error(`Invalid agent definition: ${issue.path.join(".")} ${issue.message}`);
   }
-  if (!isPlainObject(memory) || typeof memory.enabled !== "boolean") {
-    throw invalid("memory.enabled must be true or false");
-  }
-  if (
-    !isPlainObject(limits) ||
-    !isIntegerInRange(limits.maxToolCalls, 0, LIMITS.maxToolCalls) ||
-    !isIntegerInRange(limits.timeoutMs, 1000, LIMITS.timeoutMs)
-  ) {
-    throw invalid(`limits must be 0-${LIMITS.maxToolCalls} tool calls and 1000-${LIMITS.timeoutMs} ms`);
-  }
-  if (
-    github !== undefined &&
-    !(
-      isPlainObject(github) &&
-      typeof github.owner === "string" &&
-      typeof github.repo === "string" &&
-      typeof github.defaultPrNumber === "string"
-    )
-  ) {
-    throw invalid("github needs owner, repo and defaultPrNumber as text");
-  }
-
-  return value as AgentDefinition;
+  return result.data;
 }
 
 function readCanvas(value: unknown) {
@@ -161,7 +130,7 @@ function readCanvas(value: unknown) {
     throw new Error("Canvas must be an object.");
   }
   const json = JSON.stringify(value);
-  if (json.length > LIMITS.canvasBytes) {
+  if (Buffer.byteLength(json) > LIMITS.canvasBytes) {
     throw new Error("Canvas is too large.");
   }
   return JSON.parse(json);

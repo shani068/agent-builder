@@ -2,11 +2,10 @@
 
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { AppIcon } from "@/components/app-icon";
-import { isCustomToolConfig } from "@/modules/builder/lib/custom-tool";
 import { getToolIcon, getToolLabel } from "@/modules/builder/lib/tools-catalog";
 import { useCanvasStore } from "@/modules/builder/store/canvas-store";
 
-type ToolEntry = { toolId: string; config?: unknown };
+type ToolEntry = { toolId: string; config?: { type?: string } };
 
 export function AgentNode({ id, data }: NodeProps) {
   const selectNode = useCanvasStore((s) => s.selectNode);
@@ -34,7 +33,7 @@ export function AgentNode({ id, data }: NodeProps) {
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation();
-                if (isCustomToolConfig(tool.config)) {
+                if (tool.config?.type === "custom") {
                   selectTool(index);
                   return;
                 }

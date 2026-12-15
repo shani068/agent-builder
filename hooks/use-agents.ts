@@ -6,12 +6,10 @@ import {
   deleteAgent,
   fetchAgent,
   listAgents,
-  updateAgent,
   saveAgent,
-  type AgentUpdate,
 } from "@/modules/agents/actions";
 
-export const agentKeys = {
+const agentKeys = {
   all: ["agents"] as const,
   lists: () => [...agentKeys.all, "list"] as const,
   details: () => [...agentKeys.all, "detail"] as const,
@@ -48,20 +46,6 @@ export function useCreateAgentFromTemplate() {
   return useMutation({
     mutationFn: (templateId: string) => createFromTemplate(templateId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: agentKeys.lists() }),
-  });
-}
-
-export function useUpdateAgent() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ agentId, changes }: { agentId: string; changes: AgentUpdate }) =>
-      updateAgent(agentId, changes),
-    onSuccess: (_agent, { agentId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: agentKeys.detail(agentId) }),
-        queryClient.invalidateQueries({ queryKey: agentKeys.lists() }),
-      ]),
   });
 }
 

@@ -27,6 +27,7 @@ type CanvasStore = {
   settingsOpen: boolean;
   memoryEnabled: boolean;
   limits: BuilderDefinition["limits"];
+  bindings: unknown[];
   isDirty: boolean;
   init: (draftDefinition: unknown, canvas: unknown) => void;
   onNodesChange: OnNodesChange;
@@ -75,23 +76,16 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   settingsOpen: false,
   memoryEnabled: false,
   limits: { maxGraphSteps: 10, maxToolCalls: 5, timeoutMs: 60000 },
+  bindings: [],
   isDirty: false,
 
   init(draftDefinition, canvas) {
-    const { nodes, edges, limits } = loadCanvasFromDraft(draftDefinition, canvas as SavedCanvas | null);
-    const builder = canvasToBuilderDefinition(nodes, edges, { limits });
-    const agentNode = getAgentNode(nodes);
-
+    const draft = loadCanvasFromDraft(draftDefinition, canvas as SavedCanvas | null);
     set({
-      nodes: agentNode
-        ? updateAgentData(nodes, agentNode.id, { memoryEnabled: builder.memory.enabled })
-        : nodes,
-      edges,
+      ...draft,
       selectedNodeId: null,
       selectedToolIndex: null,
       settingsOpen: false,
-      memoryEnabled: builder.memory.enabled,
-      limits: builder.limits,
       isDirty: false,
     });
   },
@@ -120,6 +114,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
 
   onConnect(connection) {
     if (!canConnect(connection, get().nodes)) return;
+    if (get().edges.some((edge) => edge.source === connection.source && edge.target === connection.target)) return;
 
     set({
       edges: addEdge({ ...connection, animated: true }, get().edges),
@@ -139,6 +134,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   // Clicking a custom tool badge opens its settings.
   selectTool(index) {
     set({
+      selectedNodeId: getAgentNode(get().nodes)?.id ?? null,
       selectedToolIndex: index,
       settingsOpen: index !== null ? true : get().settingsOpen,
     });
@@ -166,9 +162,12 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     const agentNode = getAgentNode(get().nodes);
     if (!agentNode) return;
 
-    const toolId = `custom-${Date.now()}`;
+    const toolId = `custom-${crypto.randomUUID()}`;
     const config = defaultCustomToolConfig();
     const tools = (agentNode.data.tools as ToolEntry[]) ?? [];
+    const baseName = config.name;
+    let suffix = 2;
+    while (tools.some((tool) => tool.config.name === config.name)) config.name = `${baseName} ${suffix++}`;
     const nextTools = [...tools, { toolId, config }];
 
     set({
@@ -232,8 +231,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   },
 
   getDefinition() {
-    const { nodes, edges, memoryEnabled, limits } = get();
-    return canvasToBuilderDefinition(nodes, edges, { memoryEnabled, limits });
+    const { nodes, edges, memoryEnabled, limits, bindings } = get();
+    return canvasToBuilderDefinition(nodes, edges, { memoryEnabled, limits, bindings });
   },
 
   getCanvas() {

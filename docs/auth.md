@@ -5,7 +5,7 @@ Read for sign-in and sign-out, sessions, protected pages or actions, Better Auth
 ## Project specifics
 
 - Server config is in `lib/auth.ts` (Better Auth + Prisma adapter, GitHub OAuth). `nextCookies()` must stay the **last** plugin.
-- The client is in `lib/auth-client.ts`. The HTTP handler is `app/api/auth/[...all]/route.ts`.
+- Sign-in and sign-out use server actions. The HTTP handler is `app/api/auth/[...all]/route.ts`.
 - Server helpers are in `modules/auth/actions`. Use them instead of calling `auth.api` directly:
   - `requireAuth()` gates pages, layouts and actions that need a user, and returns the session.
   - `requireUnAuth()` keeps signed-in users off auth pages.

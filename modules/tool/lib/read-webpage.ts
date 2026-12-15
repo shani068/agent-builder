@@ -37,7 +37,7 @@ export const readWebpageTool = tool(
     name: "read_webpage",
     description: "Read and extract text from a webpage URL",
     schema: z.object({
-      url: z.string().describe("Full webpage URL"),
+      url: z.httpUrl().describe("Full webpage URL"),
     }),
   }
-);  
+);

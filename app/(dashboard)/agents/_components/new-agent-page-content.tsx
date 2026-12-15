@@ -59,7 +59,7 @@ export function NewAgentPageContent() {
               <span className="text-2xl">📄</span>
               Blank Agent
             </CardTitle>
-            <CardDescription>Start with empty instructions and add tools later.</CardDescription>
+            <CardDescription>Start with a basic assistant and add tools later.</CardDescription>
           </CardHeader>
           <CardContent>
             <p className="text-muted-foreground text-sm">Good if you know exactly what you want.</p>

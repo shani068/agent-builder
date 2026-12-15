@@ -8,7 +8,7 @@ import {
   type BaseMessage,
 } from "@langchain/core/messages";
 import type { AgentNodeConfig } from "@/modules/workflows/lib/schema";
-import { getToolsForAgent } from "@/modules/tools/lib/registry";
+import { getToolsForAgent } from "@/modules/tool/lib/registry";
 import type { RunEvent } from "./run-agent";
 
 type RunAgentNodeOptions = {
@@ -17,6 +17,7 @@ type RunAgentNodeOptions = {
   userMessage: string;
   userId: string;
   maxToolCalls: number;
+  signal: AbortSignal;
   onEvent: (event: RunEvent) => void;
 };
 
@@ -26,9 +27,10 @@ export async function runAgentNode({
   userMessage,
   userId,
   maxToolCalls,
+  signal,
   onEvent,
 }: RunAgentNodeOptions) {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.OPENAI_API_KEY || process.env.OPEN_AI_API_KEY;
 
   if (!apiKey) {
     throw new Error("Add OPENAI_API_KEY to .env");
@@ -58,7 +60,7 @@ export async function runAgentNode({
     // Each chunk is a small piece; we join them into one full message.
     let response: AIMessageChunk | undefined;
 
-    for await (const chunk of await modelWithTools.stream(messages)) {
+    for await (const chunk of await modelWithTools.stream(messages, { signal })) {
       response = response ? response.concat(chunk) : chunk;
 
       if (chunk.text) {
@@ -94,9 +96,10 @@ export async function runAgentNode({
 
       if (matchedTool) {
         try {
-          output = String(await matchedTool.invoke(call.args));
-        } catch (err) {
-          output = err instanceof Error ? err.message : "Tool failed";
+          output = String(await matchedTool.invoke(call.args, { signal }));
+        } catch {
+          signal.throwIfAborted();
+          output = "Tool failed. Check the parameters and try again.";
         }
       }
 

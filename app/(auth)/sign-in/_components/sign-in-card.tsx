@@ -66,8 +66,8 @@ export function SignInCard() {
 
       <CardFooter className="justify-center border-t">
         <p className="text-center text-xs text-pretty text-muted-foreground">
-          We only read your public GitHub profile and email address. New here? Signing in creates
-          your account.
+          Signing in shares your GitHub profile and email and grants repository access,
+          including read and write access to private repositories. The built-in GitHub tools only read data.
         </p>
       </CardFooter>
     </Card>
