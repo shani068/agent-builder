@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSaveAgent } from "@/hooks/use-agents";
-import { AgentCanvas } from "./agent-canvas";
-import { NodeSettingsPanel } from "./node-settings-panel";
-import { useCanvasStore } from "../store/canvas-store";
+import { AgentCanvas } from "@/modules/builder/components/agent-canvas";
+import { NodeSettingsPanel } from "@/modules/builder/components/node-settings-panel";
+import { useCanvasStore } from "@/modules/builder/store/canvas-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
+import { ToolPicker } from "./tool-picker";
 import {
   Drawer,
   DrawerContent,
@@ -17,8 +18,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { toAgentDefinition } from "@/modules/workflows/lib/schema";
-import { ToolPicker } from "./tool-picker";
+import { ChatPanel } from "@/modules/playground/components/chat-panel";
 
 type AgentBuilderProps = {
   agent: {
@@ -77,7 +77,7 @@ export function AgentBuilder({ agent }: AgentBuilderProps) {
       {
         name: name.trim() || "Untitled Agent",
         description,
-        draftDefinition: toAgentDefinition(getDefinition()),
+        draftDefinition: getDefinition(),
         canvas: getCanvas(),
       },
       {
@@ -115,7 +115,7 @@ export function AgentBuilder({ agent }: AgentBuilderProps) {
             Settings
           </Button>
           <Button variant="outline" size="sm" onClick={() => setChatOpen(true)}>
-            Preview
+            Test Chat
           </Button>
           <Button onClick={handleSave} disabled={saveAgent.isPending || !hasUnsavedChanges}>
             {saveAgent.isPending ? "Saving..." : "Save"}
@@ -159,16 +159,17 @@ export function AgentBuilder({ agent }: AgentBuilderProps) {
       <Drawer open={chatOpen} onOpenChange={setChatOpen} swipeDirection="up">
         <DrawerContent className="h-[70vh] max-h-[70vh]">
           <DrawerHeader>
-            <DrawerTitle>Conversation preview</DrawerTitle>
-            <DrawerDescription>Welcome message and suggested prompts</DrawerDescription>
+            <DrawerTitle>Test chat</DrawerTitle>
+            <DrawerDescription>
+              Try your agent with the current canvas. Unsaved changes are included.
+            </DrawerDescription>
           </DrawerHeader>
-          <div className="space-y-3 overflow-y-auto p-4">
-            <p>{agent.welcomeMessage || "No welcome message yet."}</p>
-            {Array.isArray(agent.starterPrompts) && agent.starterPrompts.map((prompt, index) =>
-              typeof prompt === "string" && (
-                <p className="w-fit rounded-xl bg-muted px-3 py-2 text-sm" key={index}>{prompt}</p>
-              )
-            )}
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <ChatPanel
+              agentId={agent.id}
+              welcomeMessage={agent.welcomeMessage}
+              starterPrompts={(agent.starterPrompts as string[]) ?? []}
+            />
           </div>
         </DrawerContent>
       </Drawer>
