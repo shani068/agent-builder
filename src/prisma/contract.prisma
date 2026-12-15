@@ -13,7 +13,6 @@ model User {
   updatedAt     DateTime
   sessions      Session[]
   accounts      Account[]
-  posts         Post[]
   agents        Agent[]
 
   @@map("user")
@@ -68,14 +67,32 @@ model Verification {
 
 // ---------- App models ----------
 
-model Post {
-  id        Int                @id @default(autoincrement())
-  title     String
-  content   String?
-  author    User               @relation(fields: [authorId], references: [id])
-  authorId  String
-  createdAt DateTime           @default(now()) @onCreate(now())
+model Conversation {
+  id        String               @id @onCreate(cuid(2))
+  userId    String
+  agentId   String
+  title     String               @default("Test chat")
+  createdAt temporal.CreatedAt
   updatedAt temporal.UpdatedAt
+  agent     Agent                @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  messages  Message[]
+
+  @@index([userId])
+  @@index([agentId])
+  @@map("conversation")
+}
+
+model Message {
+  id             String               @id @onCreate(cuid(2))
+  conversationId String
+  role           String
+  content        String
+  toolEvents     Json(storage: jsonb) @default(json`[]`)
+  createdAt      temporal.CreatedAt
+  conversation   Conversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@map("message")
 }
 
 model Agent {
@@ -92,6 +109,7 @@ model Agent {
   createdAt       temporal.CreatedAt
   updatedAt       temporal.UpdatedAt
   user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversations   Conversation[]
 
   @@index([userId])
   @@map("agent")

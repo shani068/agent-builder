@@ -247,3 +247,25 @@ export async function createFromTemplate(templateId: string) {
 
   return { id: agent.id };
 }
+
+export async function saveAgent(
+  agentId: string,
+  data: Required<Pick<AgentUpdate, "name" | "description" | "draftDefinition" | "canvas">>,
+) {
+  if (!isPlainObject(data) || data.draftDefinition === undefined) {
+    throw new Error("Invalid agent data.");
+  }
+
+  const agent = await updateAgent(agentId, {
+    name: data.name,
+    description: data.description,
+    draftDefinition: data.draftDefinition,
+    canvas: data.canvas,
+  });
+
+  if (!agent) {
+    throw new Error("Agent not found");
+  }
+
+  return agent;
+}
