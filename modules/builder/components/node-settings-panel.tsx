@@ -3,7 +3,7 @@
 import { CustomToolSettings } from "./custom-tool-settings";
 import { GithubSettings } from "./github-settings";
 import type { GithubConfig } from "@/lib/definition";
-import { isCustomToolConfig } from "@/modules/builder/lib/custom-tool";
+import type { CustomToolConfig } from "@/modules/builder/lib/custom-tool";
 import { popularGptModels } from "@/modules/builder/lib/model";
 import { getToolLabel } from "@/modules/builder/lib/tools-catalog";
 import { useCanvasStore } from "@/modules/builder/store/canvas-store";
@@ -32,7 +32,7 @@ export function NodeSettingsPanel() {
     const tools = (agentNode.data.tools as ToolEntry[]) ?? [];
     const tool = tools[selectedToolIndex];
 
-    if (tool && isCustomToolConfig(tool.config)) {
+    if (tool?.config.type === "custom") {
       return (
         <div className="space-y-4">
           <Button variant="ghost" size="sm" onClick={() => selectTool(null)}>
@@ -40,7 +40,7 @@ export function NodeSettingsPanel() {
           </Button>
           <h3 className="text-sm font-medium">Custom tool</h3>
           <CustomToolSettings
-            config={tool.config}
+            config={tool.config as CustomToolConfig}
             onChange={(config) => updateTool(selectedToolIndex, config)}
             onRemove={() => removeTool(selectedToolIndex)}
           />
@@ -106,6 +106,7 @@ export function NodeSettingsPanel() {
           <Textarea
             id="instructions"
             rows={6}
+            maxLength={20000}
             defaultValue={(selectedNode.data.instructions as string) ?? ""}
             onChange={(e) => updateNodeData(selectedNode.id, { instructions: e.target.value })}
           />
@@ -152,7 +153,7 @@ export function NodeSettingsPanel() {
                     type="button"
                     className="text-left text-sm hover:underline"
                     onClick={() => {
-                      if (isCustomToolConfig(tool.config)) selectTool(i);
+                      if (tool.config.type === "custom") selectTool(i);
                     }}
                   >
                     {getToolLabel(tool.toolId, tool.config)}

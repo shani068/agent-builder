@@ -17,7 +17,7 @@ export const webSearchTool = tool(
       data.results.map((result) => ({
         title: result.title,
         url: result.url,
-        snippet: result.content,
+        snippet: result.content.slice(0, 2000),
       }))
     );
   },
@@ -25,7 +25,7 @@ export const webSearchTool = tool(
     name: "web_search",
     description: "Search the web for recent information",
     schema: z.object({
-      query: z.string().describe("Search query"),
+      query: z.string().trim().min(1).max(400).describe("Search query"),
     }),
   }
 );

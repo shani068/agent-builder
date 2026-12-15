@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 
 const SIGN_IN_ROUTE = "/sign-in";
-const HOME_ROUTE = "/";
+const HOME_ROUTE = "/agents";
 
 /**
  * Starts the GitHub OAuth flow and sends the user to GitHub's consent screen.

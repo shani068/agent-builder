@@ -1,5 +1,5 @@
 import type { Edge, Node } from "@xyflow/react";
-import type { AgentDefinition } from "@/lib/definition";
+import { loadBuilderDefinition } from "@/modules/workflows/lib/migrate-v1";
 import { defaultBuilderDefinition, type BuilderDefinition } from "@/modules/workflows/lib/schema";
 
 export type SavedCanvas = {
@@ -59,52 +59,29 @@ function builderNodeToFlowNode(
   return null;
 }
 
-export function definitionToCanvas(
+function definitionToCanvas(
   definition: BuilderDefinition,
   savedCanvas: SavedCanvas | null
 ) {
-  const useSaved =
-    savedCanvas?.nodes?.length &&
-    savedCanvas.nodes.some((n) => n.type === "agent") &&
-    savedCanvas.nodes.some((n) => n.type === "start");
-
-  if (useSaved) {
-    const agentNode = definition.nodes.find((n) => n.type === "agent");
-    const agentConfig =
-      agentNode?.type === "agent" ? agentNode.config : null;
-
-    const nodes = savedCanvas!.nodes.map((n) => {
-      if (n.type === "agent" && agentConfig) {
-        return {
-          ...n,
-          data: {
-            label: n.data.label ?? agentConfig.label,
-            instructions: agentConfig.instructions,
-            modelId: agentConfig.modelId,
-            tools: agentConfig.tools,
-            github: agentConfig.github ?? { owner: "", repo: "", defaultPrNumber: "" },
-            memoryEnabled: definition.memory.enabled,
-          },
-        };
-      }
-      return n;
-    });
-
-    return { nodes, edges: savedCanvas!.edges ?? [] };
-  }
-
   const nodes: Node[] = [];
-  for (const [id, pos] of Object.entries(DEFAULT_POSITIONS)) {
-    const flowNode = builderNodeToFlowNode(definition, id, pos);
+  for (const node of definition.nodes) {
+    const saved = Array.isArray(savedCanvas?.nodes)
+      ? savedCanvas.nodes.find((item) => item?.id === node.id && item.type === node.type)
+      : undefined;
+    const pos = saved?.position;
+    const position = pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)
+      ? pos
+      : DEFAULT_POSITIONS[node.type];
+    const flowNode = builderNodeToFlowNode(definition, node.id, position);
     if (flowNode) nodes.push(flowNode);
   }
 
-  const edges: Edge[] = definition.edges.map((e) => ({
-    id: e.id,
-    source: e.source,
-    target: e.target,
-    animated: true,
-  }));
+  const edges: Edge[] = definition.edges.map((edge) => {
+    const saved = Array.isArray(savedCanvas?.edges)
+      ? savedCanvas.edges.find((item) => item?.id === edge.id)
+      : undefined;
+    return { ...edge, sourceHandle: saved?.sourceHandle, targetHandle: saved?.targetHandle, animated: true };
+  });
 
   return { nodes, edges };
 }
@@ -112,7 +89,7 @@ export function definitionToCanvas(
 export function canvasToBuilderDefinition(
   nodes: Node[],
   edges: Edge[],
-  opts?: { memoryEnabled?: boolean; limits?: BuilderDefinition["limits"] }
+  opts?: { memoryEnabled?: boolean; limits?: BuilderDefinition["limits"]; bindings?: unknown[] }
 ): BuilderDefinition {
   const base = defaultBuilderDefinition();
   const memoryEnabled = opts?.memoryEnabled;
@@ -157,19 +134,10 @@ export function canvasToBuilderDefinition(
     },
   ];
 
-  let builderEdges = edges
-    .filter((e) => {
-      const ids = new Set(builderNodes.map((n) => n.id));
-      return ids.has(e.source) && ids.has(e.target);
-    })
-    .map((e) => ({ id: e.id, source: e.source, target: e.target }));
-
-  if (builderEdges.length === 0) {
-    builderEdges = [
-      { id: "e-start-agent", source: "start", target: "agent" },
-      { id: "e-agent-end", source: "agent", target: "end" },
-    ];
-  }
+  const ids = new Set(builderNodes.map((node) => node.id));
+  const builderEdges = edges
+    .filter((edge) => ids.has(edge.source) && ids.has(edge.target))
+    .map(({ id, source, target }) => ({ id, source, target }));
 
   const memoryFromNode = agentFlowNode?.data.memoryEnabled as boolean | undefined;
 
@@ -180,7 +148,7 @@ export function canvasToBuilderDefinition(
     edges: builderEdges,
     memory: { enabled: memoryEnabled ?? memoryFromNode ?? base.memory.enabled },
     limits,
-    bindings: [],
+    bindings: opts?.bindings ?? [],
   };
 }
 
@@ -188,7 +156,11 @@ export function loadCanvasFromDraft(
   draftDefinition: unknown,
   savedCanvas: SavedCanvas | null
 ) {
-  const draft = draftDefinition as AgentDefinition | BuilderDefinition;
-  const builder = draft.schemaVersion === 2 ? draft : defaultBuilderDefinition(draft);
-  return { ...definitionToCanvas(builder, savedCanvas), limits: builder.limits };
+  const builder = loadBuilderDefinition(draftDefinition);
+  return {
+    ...definitionToCanvas(builder, savedCanvas),
+    limits: builder.limits,
+    memoryEnabled: builder.memory.enabled,
+    bindings: builder.bindings,
+  };
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { builderDefinitionSchema } from "@/modules/workflows/lib/schema";
 import { useSaveAgent } from "@/hooks/use-agents";
 import { AgentCanvas } from "@/modules/builder/components/agent-canvas";
 import { NodeSettingsPanel } from "@/modules/builder/components/node-settings-panel";
@@ -46,11 +47,12 @@ export function AgentBuilder({ agent }: AgentBuilderProps) {
 
   const [name, setName] = useState(agent.name);
   const [description, setDescription] = useState(agent.description);
+  const [saved, setSaved] = useState({ name: agent.name, description: agent.description });
   const [toolsOpen, setToolsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
 
   const hasUnsavedChanges =
-    isCanvasDirty || name !== agent.name || description !== agent.description;
+    isCanvasDirty || name !== saved.name || description !== saved.description;
 
   // Load this agent's saved graph into the canvas.
   // We only re-run this when you open a different agent, not after every save,
@@ -73,16 +75,26 @@ export function AgentBuilder({ agent }: AgentBuilderProps) {
   }, [hasUnsavedChanges]);
 
   function handleSave() {
+    const parsed = builderDefinitionSchema.safeParse(getDefinition());
+    if (!parsed.success) {
+      toast.add({ title: "Check agent settings", description: parsed.error.issues[0].message, type: "error" });
+      return;
+    }
+    const canvas = getCanvas();
     saveAgent.mutate(
       {
         name: name.trim() || "Untitled Agent",
         description,
-        draftDefinition: getDefinition(),
-        canvas: getCanvas(),
+        draftDefinition: parsed.data,
+        canvas,
       },
       {
-        onSuccess: () => {
-          markClean();
+        onSuccess: (result) => {
+          const current = getCanvas();
+          if (current.nodes === canvas.nodes && current.edges === canvas.edges) markClean();
+          setSaved({ name: result.name, description: result.description });
+          setName((current) => current === name ? result.name : current);
+          setDescription((current) => current === description ? result.description : current);
           toast.add({ title: "Agent saved", type: "success" });
         },
         onError: (error) => {
@@ -94,7 +106,7 @@ export function AgentBuilder({ agent }: AgentBuilderProps) {
 
   return (
     <div className="flex h-full min-h-screen flex-col">
-      <header className="flex items-center justify-between gap-4 border-b border-border px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted text-2xl">
             {agent.icon}
@@ -107,7 +119,7 @@ export function AgentBuilder({ agent }: AgentBuilderProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setToolsOpen(true)}>
             Tools
           </Button>
@@ -185,12 +197,13 @@ export function AgentBuilder({ agent }: AgentBuilderProps) {
               <h2 className="text-sm font-medium">Agent info</h2>
               <div className="space-y-2">
                 <Label htmlFor="agent-name">Name</Label>
-                <Input id="agent-name" value={name} onChange={(e) => setName(e.target.value)} />
+                <Input id="agent-name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="agent-desc">Description</Label>
                 <Input
                   id="agent-desc"
+                  maxLength={500}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />

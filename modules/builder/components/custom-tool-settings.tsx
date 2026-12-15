@@ -31,10 +31,13 @@ export function CustomToolSettings({
   }
 
   function addParam() {
+    let name = "param";
+    let index = 2;
+    while (config.parameters.some((p) => p.name === name)) name = `param${index++}`;
     updateConfig({
       parameters: [
         ...config.parameters,
-        { name: "param", type: "string", description: "", required: false },
+        { name, type: "string", description: "", required: false },
       ],
     });
   }
@@ -114,7 +117,7 @@ export function CustomToolSettings({
           onChange={(e) => updateConfig({ url: e.target.value })}
         />
         <p className="text-muted-foreground text-xs">
-          Use {"{{paramName}}"} to insert AI-provided values.
+          Use {"{{paramName}}"} in paths and query strings. Only direct public HTTP and HTTPS endpoints are supported.
         </p>
       </div>
 
@@ -125,6 +128,7 @@ export function CustomToolSettings({
             Add header
           </Button>
         </div>
+        <p className="text-muted-foreground text-xs">Headers are stored in your draft. Do not enter secrets.</p>
         {config.headers.map((header, i) => (
           <div key={i} className="flex gap-2">
             <Input

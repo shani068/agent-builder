@@ -11,8 +11,9 @@ const WorkflowState = Annotation.Root({
   stepCount: Annotation<number>,
 });
 
-export type WorkflowContext = {
+type WorkflowContext = {
   userId: string;
+  signal: AbortSignal;
   onEvent: (event: RunEvent) => void;
 };
 
@@ -47,6 +48,7 @@ export function compileWorkflow(def: BuilderDefinition, ctx: WorkflowContext) {
           userMessage: state.userMessage,
           userId: ctx.userId,
           maxToolCalls: def.limits.maxToolCalls,
+          signal: ctx.signal,
           onEvent: ctx.onEvent,
         });
 

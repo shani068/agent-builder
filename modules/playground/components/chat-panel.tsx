@@ -33,11 +33,14 @@ export function ChatPanel({
   const [input, setInput] = useState("");
   const [conversationId, setConversationId] = useState<string>();
   const [isRunning, setIsRunning] = useState(false);
+  const activeRun = useRef<AbortController | null>(null);
+  useEffect(() => () => activeRun.current?.abort(), []);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Keep the newest message in view.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const frame = requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(frame);
   }, [messages]);
 
   // Replace the last message (the assistant reply we are building).
@@ -50,7 +53,9 @@ export function ChatPanel({
   }
 
   async function sendMessage(text: string) {
-    if (!text.trim() || isRunning) return;
+    if (!text.trim() || activeRun.current) return;
+    const controller = new AbortController();
+    activeRun.current = controller;
 
     setInput("");
     setIsRunning(true);
@@ -85,14 +90,16 @@ export function ChatPanel({
 
       if (event.type === "run_completed") {
         setConversationId(event.conversationId);
+        if (!assistantText) updateLastMessage({ content: "No response" });
       }
 
       if (event.type === "run_failed") {
         if (event.conversationId) setConversationId(event.conversationId);
-        updateLastMessage({ content: event.error, isError: true });
+        updateLastMessage({ content: event.error, isError: true, tools: [] });
       }
-    });
+    }, controller.signal);
 
+    activeRun.current = null;
     setIsRunning(false);
   }
 
@@ -153,6 +160,8 @@ export function ChatPanel({
         }}
       >
         <Input
+          maxLength={20000}
+          aria-label="Message"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask your agent..."

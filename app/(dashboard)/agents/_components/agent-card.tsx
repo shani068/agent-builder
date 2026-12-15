@@ -53,6 +53,7 @@ export function AgentCard({ agent }: AgentCardProps) {
           Updated {formatDistanceToNow(agent.updatedAt, { addSuffix: true })}
         </p>
       </CardContent>
+      {deleteAgent.isError && <p role="alert" className="px-4 text-sm text-destructive">Could not delete this agent. Try again.</p>}
       <CardFooter className="gap-2">
         <Button
           render={<Link href={`/agents/${agent.id}/builder`} />}
