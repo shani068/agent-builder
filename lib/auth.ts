@@ -9,9 +9,8 @@ export const auth = betterAuth({
     github: {
       clientId: process.env.GITHUB_CLIENT_ID as string,
       clientSecret: process.env.GITHUB_CLIENT_SECRET as string,
+      scope: ["user:email", "repo"],
     },
   },
-  // Lets Better Auth set/clear cookies when its API is called from Server Actions.
-  // Must stay the last plugin in the list.
   plugins: [nextCookies()],
 });
