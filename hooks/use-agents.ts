@@ -7,6 +7,7 @@ import {
   fetchAgent,
   listAgents,
   updateAgent,
+  saveAgent,
   type AgentUpdate,
 } from "@/modules/agents/actions";
 
@@ -73,5 +74,18 @@ export function useDeleteAgent() {
       queryClient.removeQueries({ queryKey: agentKeys.detail(agentId) });
       return queryClient.invalidateQueries({ queryKey: agentKeys.lists() });
     },
+  });
+}
+
+export function useSaveAgent(agentId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: Parameters<typeof saveAgent>[1]) => saveAgent(agentId, data),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: agentKeys.detail(agentId) }),
+        queryClient.invalidateQueries({ queryKey: agentKeys.lists() }),
+      ]),
   });
 }
