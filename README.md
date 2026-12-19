@@ -277,7 +277,3 @@ Configure any reverse proxy to forward streaming responses without buffering and
 - The model provider is OpenAI. A custom model ID still goes through the OpenAI client.
 - Test chats are stored, but the interface has no history browser to reopen earlier conversations.
 - Runs execute during a signed-in request. There is no background scheduler or public agent publishing flow.
-
-## Author
-
-[shani068](https://github.com/shani068)
