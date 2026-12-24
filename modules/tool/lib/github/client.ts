@@ -58,8 +58,13 @@ export function resolveRepo(
   args: { owner?: string; repo?: string },
   defaults: GithubDefaults
 ) {
-  return {
-    owner: repositoryPart(args.owner || defaults.owner),
-    repo: repositoryPart(args.repo || defaults.repo),
-  };
+  const pinnedOwner = repositoryPart(defaults.owner);
+  const pinnedRepo = repositoryPart(defaults.repo);
+  const owner = repositoryPart(args.owner || defaults.owner);
+  const repo = repositoryPart(args.repo || defaults.repo);
+  if (defaults.owner?.trim() && defaults.repo?.trim() &&
+      (owner.toLowerCase() !== pinnedOwner.toLowerCase() || repo.toLowerCase() !== pinnedRepo.toLowerCase())) {
+    return { owner: "", repo: "" };
+  }
+  return { owner, repo };
 }

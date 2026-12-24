@@ -22,7 +22,7 @@ Start with a template or a blank agent. Change the instructions, choose tools, a
 
 1. **Sign in with GitHub.** In **My Agents**, select **Create Agent**. Choose **Use template** on **Pull request reviewer**.
 2. **Set the review criteria.** Click the **Agent** block. Edit its instructions, for example, “Focus on changes that could lose data. Suggest a test for each risk.” Keep the default model or enter another OpenAI model ID.
-3. **Choose the repository.** Under **GitHub repo defaults**, enter the owner and repository. You can also give the assistant a full pull request URL in chat. The template already includes tools for reading the pull request and its code changes.
+3. **Choose the repository.** Under **GitHub repo defaults**, enter the owner and repository. You can also give the assistant a full pull request URL in chat. Setting both owner and repository restricts GitHub tools to that pair. The template already includes tools for reading the pull request and its code changes.
 4. **Try the draft.** Open **Test Chat** and ask, “Review PR #42. Which changes need a regression test?” Substitute a real pull request number you can access. Watch the tool indicators and check the answer against the code.
 5. **Refine and save.** Test Chat uses the current canvas, including unsaved edits. Select **Save** to keep the configuration and layout. Reopen it from **My Agents** for the next review.
 
@@ -56,7 +56,7 @@ A tool is a function the model can request while answering. The server offers th
 | GitHub Get PR and Get Diff | Pull request details and up to 12,000 characters of changes | Signed-in user's GitHub account |
 | Custom HTTP tools | Calls to a public endpoint using `GET`, `POST`, `PUT`, or `DELETE` | Configure the URL, typed parameters, headers, body, and timeout |
 
-For a custom tool, define a parameter such as `query` and reference it as `{{query}}` in a URL, header, or JSON body. Use a fixed host. Requests can have real effects even in Test Chat, so choose endpoints and permissions carefully.
+For a custom tool, define a parameter such as `query` and reference it as `{{query}}` in a URL, header, or JSON body. Use a fixed host. Writes require an approved HTTPS origin and confirmation in Test Chat. Each write tool can run once per reply. The model chooses the parameters, so keep sensitive operations disabled.
 
 ## Architecture
 
@@ -99,7 +99,7 @@ The [Prisma contract](src/prisma/contract.prisma) defines seven models. Better A
 | `Conversation` | Agent, user ID, timestamps, and a title derived from the first message |
 | `Message` | Conversation, role, content, timestamp, and tool events |
 
-**Memory controls what the model sees.** When enabled, the server includes up to 40 previous messages from the same conversation. It saves the user message before execution, even with memory off. Successful runs also save the reply and tool inputs and outputs. Deleting an agent permanently deletes its conversations and messages.
+**Memory controls what the model sees.** When enabled, the server includes up to 40 previous messages from the same conversation within 60,000 characters. It saves the user message before execution, even with memory off. Successful runs also save the reply and tool names and statuses. Deleting an agent permanently deletes its conversations and messages.
 
 ## Technology stack
 
@@ -137,7 +137,7 @@ tests/                  Bun test suites
 
 ### 1. Prepare the prerequisites
 
-- Git, Bun, and Node.js. The locked Prisma CLI supports Node.js `^22.18.0`, `^24.11.0`, or `>=26.0.0`.
+- Git, Bun with lockfile v2 support (tested with 1.5.0), and Node.js. The locked Prisma CLI supports Node.js `^22.18.0`, `^24.11.0`, or `>=26.0.0`.
 - An empty PostgreSQL database and a role that can create schemas and tables. The [project setup guide](prisma-8.md) specifies PostgreSQL 15 or newer. [Prisma configuration](prisma.config.ts) uses the PostgreSQL 18 capability set.
 - A GitHub OAuth app for sign-in. Add an OpenAI API key to run chats and a Tavily key if you want web research.
 
@@ -180,6 +180,8 @@ Replace the placeholders locally. Keep credentials in the server environment and
 | `GITHUB_CLIENT_SECRET` | GitHub sign-in | `<oauth-client-secret>` |
 | `OPENAI_API_KEY` | Every model run, including Test Chat | `<openai-api-key>` |
 | `TAVILY_API_KEY` | Optional, only for Web Search and Read Webpage | `<tavily-api-key>` |
+| `AGENT_ALLOWED_MODELS` | Optional comma-separated model allowlist. Blank allows custom model IDs | `gpt-4o-mini` |
+| `AGENT_WRITE_ORIGINS` | Comma-separated exact HTTPS origins for custom writes. Blank disables writes | `https://example.invalid` |
 
 Generate a fresh `BETTER_AUTH_SECRET` locally with `openssl rand -base64 32` or the [Better Auth secret generator](https://better-auth.com/docs/installation). The runtime also accepts `OPEN_AI_API_KEY` as a fallback when `OPENAI_API_KEY` is empty.
 
@@ -213,7 +215,7 @@ Agent creation, listing, editing, and deletion use authenticated [Next.js server
 
 ### Run an agent
 
-Send the session cookie and `Content-Type: application/json`. The smallest request uses the saved draft and starts a new conversation.
+Send the session cookie and `Content-Type: application/json`. The smallest request uses a saved draft without write tools and starts a new conversation.
 
 ```json
 {
@@ -224,23 +226,24 @@ Send the session cookie and `Content-Type: application/json`. The smallest reque
 - `message` is required and must contain 1–20,000 characters after trimming.
 - `conversationId` continues a conversation belonging to the same user and agent.
 - `definition` supplies a [version 2 workflow](modules/workflows/lib/schema.ts) for this run only. Test Chat sends this field so the user can test edits before saving.
+- `approvedWrites` lists the custom write tool IDs the owner approved for this message. Write tools also require the explicit `definition` and a server-approved origin.
 
 The response uses `text/event-stream`. Each `data:` line contains a JSON object with a `type` field.
 
 | Event | Other fields | Meaning |
 | --- | --- | --- |
 | `text_delta` | `text` | Append part of the assistant reply. |
-| `tool_started` | `tool`, `input` | A tool call began. |
-| `tool_completed` | `tool`, `output` | The tool returned a result, which can include an error. |
+| `tool_started` | `tool` | A tool call began. |
+| `tool_completed` | `tool` | The tool returned a result, which can include an error. |
 | `run_completed` | `conversationId` | The server saved the reply. Keep this ID for follow-ups. |
 | `run_failed` | `error`, `conversationId` | Execution failed after streaming began. |
 
-Before streaming, the server can return `400` for invalid input or wiring, `401` for a missing session, `404` for an unavailable agent or conversation, `413` for a body over 1 MiB, or `415` for a non-JSON content type. Check the final event as well as the HTTP status.
+Before streaming, the server can return `400` for invalid input or wiring, `401` for a missing session, `404` for an unavailable agent or conversation, `413` for a body over 1 MiB, `415` for a non-JSON content type, `403` for a policy denial, `429` for an active conversation or run limit, or `503` if conversation setup fails. Check the final event as well as the HTTP status.
 
 ## Security and reliability
 
 - **Ownership.** [The proxy](proxy.ts) redirects visitors without a session cookie and sets browser security headers on matched pages. Server actions and the run route verify the session and scope data access to the signed-in user.
-- **Execution limits.** Blank agents allow five tool calls and 60 seconds per run. The reviewer and web research templates allow ten calls and 120 seconds. The runtime passes timeout and cancellation signals through the workflow and hides raw provider exceptions from chat.
+- **Execution limits.** Blank agents allow five tool calls and 60 seconds per run. The reviewer and web research templates allow ten calls and 120 seconds. Each server process permits ten starts per minute and two simultaneous runs per user. Only one can use a given existing conversation at once. The runtime passes timeout and cancellation signals through the workflow and hides raw provider exceptions from chat.
 - **Custom endpoints.** The [HTTP client](modules/tool/lib/public-http.ts) checks resolved addresses, connects to a checked public address, rejects redirects, and limits response text to 8,000 characters. Custom headers and bodies are part of the draft. Avoid embedding secrets in them.
 - **Data sharing.** The model receives instructions, prompts, any included history, and tool results. These can include private code. Review what an agent can access before testing it with sensitive data.
 

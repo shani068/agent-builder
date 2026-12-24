@@ -1,13 +1,14 @@
 import type { RunEvent } from "@/modules/runtime/lib/run-agent";
 
 type StreamEvent =
-  | RunEvent
+  | Extract<RunEvent, { type: "text_delta" }>
+  | { type: "tool_started" | "tool_completed"; tool: string }
   | { type: "run_completed"; conversationId: string }
   | { type: "run_failed"; error: string; conversationId?: string };
 
 export async function streamAgentRun(
   agentId: string,
-  body: { message: string; conversationId?: string; definition: unknown },
+  body: { message: string; conversationId?: string; definition: unknown; approvedWrites?: string[] },
   onEvent: (event: StreamEvent) => void,
   signal?: AbortSignal,
 ) {

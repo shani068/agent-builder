@@ -11,10 +11,10 @@ export const webSearchTool = tool(
     }
 
     const client = tavily({ apiKey });
-    const data = await client.search(query, { maxResults: 5 });
+    const data = await client.search(query, { maxResults: 5, timeout: 15 });
 
     return JSON.stringify(
-      data.results.map((result) => ({
+      data.results.slice(0, 5).map((result) => ({
         title: result.title,
         url: result.url,
         snippet: result.content.slice(0, 2000),

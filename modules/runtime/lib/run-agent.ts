@@ -22,7 +22,6 @@ export async function runAgentStream(
       userMessage,
       history: definition.memory.enabled ? history : [],
       output: "",
-      stepCount: 0,
     },
     { signal }
   );

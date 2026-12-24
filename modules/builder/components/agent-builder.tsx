@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { builderDefinitionSchema } from "@/modules/workflows/lib/schema";
 import { useSaveAgent } from "@/hooks/use-agents";
@@ -54,7 +54,7 @@ export function AgentBuilder({ agent }: AgentBuilderProps) {
   const hasUnsavedChanges =
     isCanvasDirty || name !== saved.name || description !== saved.description;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     init(agent.draftDefinition, agent.canvas);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agent.id]);
@@ -77,12 +77,16 @@ export function AgentBuilder({ agent }: AgentBuilderProps) {
       return;
     }
     const canvas = getCanvas();
+    const layout = {
+      nodes: canvas.nodes.map(({ id, type, position }) => ({ id, type, position })),
+      edges: canvas.edges.map(({ id, sourceHandle, targetHandle }) => ({ id, sourceHandle, targetHandle })),
+    };
     saveAgent.mutate(
       {
         name: name.trim() || "Untitled Agent",
         description,
         draftDefinition: parsed.data,
-        canvas,
+        canvas: layout,
       },
       {
         onSuccess: (result) => {

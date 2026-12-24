@@ -19,7 +19,7 @@ export function buildCustomTool(config: CustomToolConfig) {
         ? z.number()
         : param.type === "boolean"
           ? z.boolean()
-          : z.string();
+          : z.string().max(4096);
 
     if (!param.required) {
       field = field.optional();
@@ -31,6 +31,15 @@ export function buildCustomTool(config: CustomToolConfig) {
   return tool(
     async (params, options) => {
       const values = params as Record<string, unknown>;
+      const templates = [config.url, config.body, ...config.headers.map((header) => header.value)];
+      let expandedSize = 0;
+      for (const template of templates) {
+        expandedSize += template.length;
+        for (const [, key] of template.matchAll(/\{\{(\w+)\}\}/g)) {
+          expandedSize += Object.hasOwn(values, key) ? String(values[key] ?? "").length : 0;
+        }
+        if (expandedSize > 128000) throw new Error("Custom request too large");
+      }
       const url = new URL(fillTemplate(config.url, values, true));
       if (url.origin !== new URL(config.url).origin) throw new Error("Invalid endpoint");
       const headers: Record<string, string> = {};
@@ -43,9 +52,12 @@ export function buildCustomTool(config: CustomToolConfig) {
       const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
       let body: string | undefined;
       if (config.method !== "GET" && config.body) {
-        body = config.body.replace(/\{\{(\w+)\}\}/g, (_, key) => {
-          const value = Object.hasOwn(values, key) ? values[key] : "";
-          return JSON.stringify(String(value ?? "")).slice(1, -1);
+        body = config.body.replace(/"(?:\\.|[^"\\])*"|\{\{(\w+)\}\}/g, (part, key) => {
+          if (key) return JSON.stringify(Object.hasOwn(values, key) ? values[key] ?? null : null);
+          return part.replace(/\{\{(\w+)\}\}/g, (_, name) => {
+            const value = Object.hasOwn(values, name) ? values[name] : "";
+            return JSON.stringify(String(value ?? "")).slice(1, -1);
+          });
         });
         JSON.parse(body);
       }

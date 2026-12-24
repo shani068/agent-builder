@@ -8,7 +8,6 @@ const WorkflowState = Annotation.Root({
   userMessage: Annotation<string>,
   history: Annotation<{ role: string; content: string }[]>,
   output: Annotation<string>,
-  stepCount: Annotation<number>,
 });
 
 type WorkflowContext = {
@@ -29,17 +28,11 @@ export function compileWorkflow(def: BuilderDefinition, ctx: WorkflowContext) {
 
   for (const node of def.nodes) {
     if (node.type === "start") {
-      builder.addNode(node.id, async (state) => ({
-        stepCount: (state.stepCount ?? 0) + 1,
-      }));
+      builder.addNode(node.id, async (state) => ({ userMessage: state.userMessage }));
     }
 
     if (node.type === "agent") {
       builder.addNode(node.id, async (state) => {
-        if ((state.stepCount ?? 0) >= def.limits.maxGraphSteps) {
-          throw new Error("Too many workflow steps");
-        }
-
         const text = await runAgentNode({
           config: node.config,
           history: state.history ?? [],
@@ -50,17 +43,13 @@ export function compileWorkflow(def: BuilderDefinition, ctx: WorkflowContext) {
           onEvent: ctx.onEvent,
         });
 
-        return {
-          output: text,
-          stepCount: (state.stepCount ?? 0) + 1,
-        };
+        return { output: text };
       });
     }
 
     if (node.type === "end") {
       builder.addNode(node.id, async (state) => ({
         output: state.output ?? "",
-        stepCount: (state.stepCount ?? 0) + 1,
       }));
     }
   }

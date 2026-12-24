@@ -3,7 +3,7 @@ import { z } from "zod";
 const paramSchema = z.object({
   name: z.string().regex(/^[a-zA-Z_]\w{0,63}$/).refine((name) => !Object.hasOwn(Object.prototype, name)),
   type: z.enum(["string", "number", "boolean"]),
-  description: z.string(),
+  description: z.string().max(1024),
   required: z.boolean(),
 });
 
@@ -22,9 +22,9 @@ export const customToolSchema = z.object({
     }
   }, "Provide a valid HTTP or HTTPS URL with a fixed host"),
   headers: z.array(z.object({
-    key: z.string().regex(/^[a-zA-Z0-9_-]*$/).refine((key) =>
+    key: z.string().max(128).regex(/^[a-zA-Z0-9_-]*$/).refine((key) =>
       !/^(host|connection|transfer-encoding|content-length|upgrade|expect|trailer|proxy-.*)$/i.test(key)),
-    value: z.string().regex(/^[^\r\n]*$/),
+    value: z.string().max(4096).regex(/^[^\r\n]*$/),
   })).max(64),
   body: z.string().max(64000),
   parameters: z.array(paramSchema).max(64).refine((params) =>
