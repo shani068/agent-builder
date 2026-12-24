@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { QueryProvider } from "@/components/providers/query-provider";
 import { Logo } from "@/app/(auth)/_components/logo";
 import { UserButton } from "@/app/(auth)/_components/user-button";
 import { ModeToggle } from "@/components/ui/modal-toggle";
@@ -37,7 +38,9 @@ async function Dashboard({ children }: DashboardProps) {
           <ModeToggle />
         </div>
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      <QueryProvider key={user.id}>
+        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      </QueryProvider>
     </div>
   );
 }

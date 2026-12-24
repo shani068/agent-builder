@@ -5,17 +5,25 @@ import { auth } from "@/lib/auth";
 import { runAgentStream } from "@/modules/runtime/lib/run-agent";
 import { builderDefinitionSchema } from "@/modules/workflows/lib/schema";
 import { loadBuilderDefinition } from "@/modules/workflows/lib/migrate-v1";
+import { reserveRun, runPolicyError } from "@/modules/runtime/lib/run-policy";
 
 const runRequestSchema = z.object({
   message: z.string().trim().min(1, "Message cannot be empty").max(20000),
   conversationId: z.string().min(1).max(64).optional(),
   definition: builderDefinitionSchema.optional(),
+  approvedWrites: z.array(z.string().max(128)).max(64).default([]),
 });
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ agentId: string }> },
 ) {
+  const origin = req.headers.get("origin");
+  if (req.headers.get("sec-fetch-site") === "cross-site" ||
+      (origin && origin !== new URL(process.env.BETTER_AUTH_URL || req.url).origin)) {
+    return new Response("Untrusted origin", { status: 403 });
+  }
+
   const session = await auth.api.getSession({ headers: req.headers });
 
   if (!session) {
@@ -81,6 +89,9 @@ export async function POST(
     return new Response(message, { status: 400 });
   }
 
+  const denied = runPolicyError(definition, parsed.data.definition ? parsed.data.approvedWrites : []);
+  if (denied) return new Response(denied, { status: 403 });
+
   const existingConversation = conversationId
     ? await db.orm.public.Conversation.select("id")
         .where({ id: conversationId, userId: session.user.id, agentId })
@@ -90,35 +101,43 @@ export async function POST(
     return new Response("Conversation not found", { status: 404 });
   }
 
-  const conversation =
-    existingConversation ??
-    (await db.orm.public.Conversation.select("id").create({
-      userId: session.user.id,
-      agentId,
-      title: message.slice(0, 60),
-    }));
+  const release = reserveRun(session.user.id, conversationId);
+  if (!release) {
+    return new Response("Run limit reached. Wait before retrying.", {
+      status: 429,
+      headers: { "Retry-After": "60" },
+    });
+  }
 
-  const conversationIdToUse = conversation.id;
-  const history = existingConversation && definition.memory.enabled
-    ? (await db.orm.public.Message.select("role", "content")
-        .where({ conversationId: conversationIdToUse })
-        .orderBy((m) => m.createdAt.desc())
-        .limit(40)
-        .all()).reverse()
-    : [];
-
-  await db.orm.public.Message.create({
-    conversationId: conversationIdToUse,
-    role: "user",
-    content: message,
+  const userId = session.user.id;
+  const ready = db.transaction(async (tx) => {
+    const conversation = existingConversation ??
+      await tx.orm.public.Conversation.select("id").create({
+        userId,
+        agentId,
+        title: Array.from(message).slice(0, 60).join(""),
+      });
+    const history = existingConversation && definition.memory.enabled
+      ? (await tx.orm.public.Message.select("role", "content")
+          .where({ conversationId: conversation.id })
+          .orderBy((m) => m.createdAt.desc())
+          .limit(40)
+          .all()).reverse()
+      : [];
+    await tx.orm.public.Message.create({
+      conversationId: conversation.id,
+      role: "user",
+      content: message,
+    });
+    return { id: conversation.id, history };
   });
-
-  const toolEvents: {
-    tool: string;
-    status: string;
-    input?: unknown;
-    output?: string;
-  }[] = [];
+  const prepared = await ready.catch(() => null);
+  if (!prepared) {
+    release();
+    return new Response("Unable to start this conversation.", { status: 503 });
+  }
+  const { id: conversationIdToUse, history } = prepared;
+  const toolEvents: { tool: string; status: string }[] = [];
   const encoder = new TextEncoder();
 
   const cancelled = new AbortController();
@@ -140,21 +159,15 @@ export async function POST(
           message,
           session.user.id,
           (event) => {
-            if (event.type === "tool_started") {
-              toolEvents.push({
-                tool: event.tool,
-                input: event.input,
-                status: "started",
-              });
+            if (event.type === "text_delta") {
+              send(event);
+              return;
             }
-            if (event.type === "tool_completed") {
-              toolEvents.push({
-                tool: event.tool,
-                output: event.output,
-                status: "completed",
-              });
-            }
-            send(event);
+            toolEvents.push({
+              tool: event.tool,
+              status: event.type === "tool_started" ? "started" : "completed",
+            });
+            send({ type: event.type, tool: event.tool });
           },
           signal,
         );
@@ -178,9 +191,10 @@ export async function POST(
           error,
           conversationId: conversationIdToUse,
         });
+      } finally {
+        release();
+        if (!cancelled.signal.aborted) controller.close();
       }
-
-      if (!signal.aborted) controller.close();
     },
   });
 
@@ -188,7 +202,8 @@ export async function POST(
     headers: {
       "Content-Type": "text/event-stream",
       "Cache-Control": "private, no-store, no-transform",
-      Connection: "keep-alive",
+      "X-Content-Type-Options": "nosniff",
+      "X-Accel-Buffering": "no",
     },
   });
 }

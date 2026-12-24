@@ -3,7 +3,7 @@ import { tavily } from "@tavily/core";
 import { z } from "zod";
 
 export const readWebpageTool = tool(
-  async ({ url }) => {
+  async ({ url }, options) => {
     const apiKey = process.env.TAVILY_API_KEY;
 
     if (!apiKey) {
@@ -11,19 +11,20 @@ export const readWebpageTool = tool(
     }
 
     const client = tavily({ apiKey });
-    let data = await client.extract([url], { format: "text" });
+    let data = await client.extract([url], { format: "text", timeout: 15 });
 
     if (data.results.length === 0) {
+      options?.signal?.throwIfAborted();
       data = await client.extract([url], {
         format: "text",
+        timeout: 15,
         extractDepth: "advanced",
       });
     }
 
     const page = data.results[0];
     if (!page?.rawContent) {
-      const error = data.failedResults[0]?.error ?? "no content returned";
-      return `Failed to read page: ${error}`;
+      return "Failed to read page.";
     }
 
     return JSON.stringify({
@@ -36,7 +37,10 @@ export const readWebpageTool = tool(
     name: "read_webpage",
     description: "Read and extract text from a webpage URL",
     schema: z.object({
-      url: z.httpUrl().describe("Full webpage URL"),
+      url: z.httpUrl().max(4096).refine((value) => {
+        const parsed = URL.parse(value);
+        return !!parsed && !parsed.username && !parsed.password;
+      }, { abort: true }).describe("Full webpage URL"),
     }),
   }
 );

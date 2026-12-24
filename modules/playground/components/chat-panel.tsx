@@ -52,6 +52,21 @@ export function ChatPanel({
 
   async function sendMessage(text: string) {
     if (!text.trim() || activeRun.current) return;
+    const definition = useCanvasStore.getState().getDefinition();
+    const agent = definition.nodes.find((node) => node.type === "agent");
+    const writes = agent?.config.tools.filter(
+      ({ config }) => config.type === "custom" && config.method !== "GET"
+    ) ?? [];
+    if (writes.length) {
+      const actions = writes.map(({ config }) =>
+        String(config.method) + " " + (URL.parse(String(config.url))?.origin ?? "invalid URL")
+      );
+      if (!window.confirm(
+        "Allow these tools to make real changes during this reply? Each can run once. " +
+        "The model chooses the parameters.\n\n" + actions.join("\n")
+      )) return;
+    }
+    const approvedWrites = writes.map(({ toolId }) => toolId);
     const controller = new AbortController();
     activeRun.current = controller;
 
@@ -66,9 +81,7 @@ export function ChatPanel({
     let assistantText = "";
     const tools: ToolStatus[] = [];
 
-    const definition = useCanvasStore.getState().getDefinition();
-
-    await streamAgentRun(agentId, { message: text, conversationId, definition }, (event) => {
+    await streamAgentRun(agentId, { message: text, conversationId, definition, approvedWrites }, (event) => {
       if (event.type === "text_delta") {
         assistantText += event.text;
         updateLastMessage({ content: assistantText });

@@ -29,3 +29,18 @@ test("custom tools encode query values and keep JSON strings and typed parameter
     request.mockRestore();
   }
 });
+
+test("custom JSON keeps unquoted string values scalar and bounds expansion", async () => {
+  const request = spyOn(network, "publicRequest").mockResolvedValue("ok");
+  try {
+    const config = { ...defaultCustomToolConfig(), method: "POST", body: '{"text":{{query}}}' };
+    const query = "123";
+    await buildCustomTool(config).invoke({ query });
+    expect(JSON.parse(request.mock.calls[0][3])).toEqual({text:query});
+    config.body = JSON.stringify({text:"{{query}}".repeat(40)});
+    await expect(buildCustomTool(config).invoke({query:"x".repeat(4000)})).rejects.toThrow();
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    request.mockRestore();
+  }
+});

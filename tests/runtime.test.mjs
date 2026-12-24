@@ -1,4 +1,5 @@
-import { afterAll, expect, mock, test } from "bun:test";
+import { afterAll, expect, mock, spyOn, test } from "bun:test";
+import * as network from "@/modules/tool/lib/public-http";
 import { AIMessageChunk } from "@langchain/core/messages";
 import { defaultBuilderDefinition } from "@/modules/workflows/lib/schema";
 import { defaultCustomToolConfig } from "@/modules/builder/lib/custom-tool";
@@ -18,7 +19,16 @@ mock.module("@langchain/openai", () => ({
     async *stream(messages, {signal}) {
       signal.throwIfAborted();
       seen = messages.map(m => m.content);
-      if (seen.at(-1) === "calculate") {
+      if (seen.at(-1) === "repeat write") {
+        yield new AIMessageChunk({
+          content: "",
+          tool_calls: ["a", "b"].map(id => ({name: "my_custom_tool", id, args: {query: "fixture"}})),
+        });
+      } else if (seen.at(-1) === "oversized") {
+        yield new AIMessageChunk({content:"x".repeat(32001)});
+      } else if (seen.at(-1) === "truncated") {
+        yield new AIMessageChunk({content:"partial",response_metadata:{finish_reason:"length"}});
+      } else if (seen.at(-1) === "calculate") {
         yield new AIMessageChunk({
           content:"",
           tool_calls:[{name:"calculator",id:"calc",args:{expression:"12*8"}}]
@@ -74,5 +84,31 @@ test("registry resolves the catalog and custom tools with unique names", async()
   for(const item of toolsCatalog){
     expect(getToolLabel(item.id)).toBe(item.label);
     expect(getToolIcon(item.id)).toBe(item.icon);
+  }
+});
+
+test("unknown tool requests, oversized text and incomplete replies fail closed", async () => {
+  for (const message of ["calculate", "oversized", "truncated"]) {
+    await expect(run(defaultBuilderDefinition(), message)).rejects.toThrow();
+  }
+});
+
+test("memory keeps only recent complete messages within the character budget", async () => {
+  const def = defaultBuilderDefinition();
+  def.memory.enabled = true;
+  const earlier = [{role:"user",content:"x".repeat(60000)}, ...history];
+  await runAgentStream(def, earlier, "now", "owner", () => {}, new AbortController().signal);
+  expect(seen.slice(1)).toEqual(["old question", "old reply", "now"]);
+});
+
+test("one permitted custom write cannot repeat within a run", async () => {
+  const request = spyOn(network, "publicRequest").mockResolvedValue("done");
+  try {
+    const config = { ...defaultCustomToolConfig(), method: "POST" };
+    const def = defaultBuilderDefinition({ tools: [{ toolId: "custom-1", config }] });
+    await expect(run(def, "repeat write")).rejects.toThrow("Write already attempted");
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    request.mockRestore();
   }
 });

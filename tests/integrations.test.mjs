@@ -47,12 +47,12 @@ test("all four GitHub tools, missing token, PR URL parsing and provider errors",
       expect(url.endsWith("a%20b.txt")).toBe(true);
       return Response.json({content:Buffer.from("read").toString("base64")});
     }
-    if (url.includes("/search/code")) return Response.json({items:[{name:"index"}]});
+    if (url.includes("/search/code")) return Response.json({items:[{name:"index",repository:{full_name:"demo/repo"}},{name:"other",repository:{full_name:"demo/other"}}]});
     expect(url.endsWith("/repos/demo/repo/pulls/12")).toBe(true);
     return opts.headers.Accept.endsWith("diff") ? new Response("+line") : Response.json({title:"PR"});
   };
   expect(JSON.parse(await tools.github_read_file.invoke({path:"a b.txt"})).content).toBe("read");
-  expect(JSON.parse(await tools.github_search_code.invoke({query:"test"}))[0].name).toBe("index");
+  expect(JSON.parse(await tools.github_search_code.invoke({query:"test"}))).toEqual([{name:"index"}]);
   expect(JSON.parse(await tools.github_get_pr.invoke({})).title).toBe("PR");
   expect(await tools.github_get_diff.invoke({})).toBe("+line");
   globalThis.fetch = async () => new Response("private provider details",{status:403});
@@ -81,4 +81,18 @@ test("truncated streams, malformed replies and HTTP failures produce one failure
     expect(events[0].type).toBe("run_failed");
     expect(events[0].error).not.toContain("private");
   }
+});
+
+test("a configured GitHub pair restricts all four tools to the chosen repository", async () => {
+  let requests = 0;
+  globalThis.fetch = async () => { requests++; return Response.json({}); };
+  const tools = createGithubTools("fixture", {owner:"demo", repo:"project"});
+  await tools.github_read_file.invoke({repo:"another", path:"README.md"});
+  await tools.github_search_code.invoke({query:"test", owner:"another"});
+  await tools.github_search_code.invoke({query:"term repo:other/project"});
+  await tools.github_get_pr.invoke({pr:"https://github.com/demo/another/pull/1"});
+  await tools.github_get_diff.invoke({pr:"1", repo:"another"});
+  expect(requests).toBe(0);
+  await tools.github_get_pr.invoke({pr:"1", owner:"DEMO"});
+  expect(requests).toBe(1);
 });

@@ -4,7 +4,7 @@ import type { GithubDefaults } from "./client";
 import { githubFetch, parsePrInput, resolveRepo } from "./client";
 
 type GithubFile = { name: string; path: string; type: string };
-type GithubSearchItem = { name: string; path: string; html_url: string };
+type GithubSearchItem = { repository?: { full_name: string }; name: string; path: string; html_url: string };
 
 export function createGithubTools(token: string | null, defaults: GithubDefaults = {}) {
   if (!token) {
@@ -53,7 +53,7 @@ export function createGithubTools(token: string | null, defaults: GithubDefaults
       name: "github_read_file",
       description: "Read a file from a GitHub repository",
       schema: z.object({
-        path: z.string().describe("File path in the repo"),
+        path: z.string().max(1024).describe("File path in the repo"),
         owner: z.string().optional().describe("Repo owner"),
         repo: z.string().optional().describe("Repo name"),
       }),
@@ -67,16 +67,20 @@ export function createGithubTools(token: string | null, defaults: GithubDefaults
         return "Set GitHub owner and repo in agent settings, or pass owner/repo to the tool.";
       }
 
+      if (/\b(?:repo|org|user):/i.test(query)) return "Use a search term without repository qualifiers.";
       const q = encodeURIComponent(`repo:${repoInfo.owner}/${repoInfo.repo} ${query}`);
       const data = await githubFetch(token, `/search/code?q=${q}&per_page=5`);
 
       if (data.error) return `GitHub error: ${data.error}`;
 
-      const items = (data.items ?? []).map((item: GithubSearchItem) => ({
-        name: item.name,
-        path: item.path,
-        url: item.html_url,
-      }));
+      const expected = (repoInfo.owner + "/" + repoInfo.repo).toLowerCase();
+      const results: GithubSearchItem[] = data.items ?? [];
+      const items = results.filter((item) => item.repository?.full_name?.toLowerCase() === expected)
+        .slice(0, 5).map((item) => ({
+          name: item.name,
+          path: item.path,
+          url: item.html_url,
+        }));
 
       return JSON.stringify(items);
     },
@@ -84,7 +88,7 @@ export function createGithubTools(token: string | null, defaults: GithubDefaults
       name: "github_search_code",
       description: "Search code in a GitHub repository",
       schema: z.object({
-        query: z.string().describe("Code search query"),
+        query: z.string().trim().min(1).max(400).describe("Code search query"),
         owner: z.string().optional(),
         repo: z.string().optional(),
       }),
@@ -93,11 +97,11 @@ export function createGithubTools(token: string | null, defaults: GithubDefaults
 
   const github_get_pr = tool(
     async ({ pr, owner, repo }) => {
-      const repoInfo = resolveRepo({ owner, repo }, defaults);
       const parsed = parsePrInput(pr || defaults.defaultPrNumber || "");
-
-      const o = parsed.owner || repoInfo.owner;
-      const r = parsed.repo || repoInfo.repo;
+      const { owner: o, repo: r } = resolveRepo({
+        owner: parsed.owner || owner,
+        repo: parsed.repo || repo,
+      }, defaults);
       const num = parsed.pullNumber;
 
       if (!o || !r || !num) {
@@ -131,11 +135,11 @@ export function createGithubTools(token: string | null, defaults: GithubDefaults
 
   const github_get_diff = tool(
     async ({ pr, owner, repo }) => {
-      const repoInfo = resolveRepo({ owner, repo }, defaults);
       const parsed = parsePrInput(pr || defaults.defaultPrNumber || "");
-
-      const o = parsed.owner || repoInfo.owner;
-      const r = parsed.repo || repoInfo.repo;
+      const { owner: o, repo: r } = resolveRepo({
+        owner: parsed.owner || owner,
+        repo: parsed.repo || repo,
+      }, defaults);
       const num = parsed.pullNumber;
 
       if (!o || !r || !num) {

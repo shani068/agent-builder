@@ -24,7 +24,7 @@ export function GithubSettings({
     <div className="space-y-3 rounded-lg border border-border p-3">
       <p className="text-sm font-medium">GitHub repo defaults</p>
       <p className="text-muted-foreground text-xs">
-        Used by Coding Helper and PR Review tools. Sign in with GitHub to access private repos.
+        Set both fields to restrict GitHub tools to this repository. Otherwise the model can choose a repository your account can access.
       </p>
       <div className="space-y-2">
         <Label htmlFor="gh-owner">Owner</Label>

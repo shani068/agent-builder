@@ -1,6 +1,9 @@
 import type { BuilderDefinition } from "@/modules/workflows/lib/schema";
 
 export function validateGraph(def: BuilderDefinition) {
+  if (def.limits.maxGraphSteps < def.nodes.length) {
+    throw new Error("The step budget must cover all workflow nodes.");
+  }
   const start = def.nodes.find((node) => node.type === "start");
   const agent = def.nodes.find((node) => node.type === "agent");
   const end = def.nodes.find((node) => node.type === "end");

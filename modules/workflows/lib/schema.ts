@@ -9,12 +9,12 @@ const WORKFLOW_LIMITS = {
 };
 
 const toolConfigSchema = z.object({
-  toolId: z.string(),
+  toolId: z.string().min(1).max(128),
   config: z.record(z.string(), z.unknown()).default({}),
 }).refine(({ toolId, config }) =>
-  config.type === "custom" || toolId.startsWith("custom-")
+  toolId.startsWith("custom-")
     ? customToolSchema.safeParse(config).success
-    : toolsCatalog.some((tool) => tool.id === toolId),
+    : config.type !== "custom" && toolsCatalog.some((tool) => tool.id === toolId),
   "Unknown tool or invalid custom tool configuration",
 );
 
@@ -31,7 +31,8 @@ const agentNodeConfigSchema = z.object({
   tools: z.array(toolConfigSchema).max(64).refine((tools) => {
     const names = tools.map(({ toolId, config }) =>
       config.type === "custom" ? toToolName(String(config.name)) : toolId);
-    return new Set(names).size === names.length;
+    return new Set(names).size === names.length &&
+      new Set(tools.map(({ toolId }) => toolId)).size === tools.length;
   }, "Each tool needs a unique name").default([]),
   github: githubConfigSchema.optional(),
 });
