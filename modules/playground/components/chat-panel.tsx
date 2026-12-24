@@ -37,13 +37,11 @@ export function ChatPanel({
   useEffect(() => () => activeRun.current?.abort(), []);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  // Keep the newest message in view.
   useEffect(() => {
     const frame = requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ block: "nearest" }));
     return () => cancelAnimationFrame(frame);
   }, [messages]);
 
-  // Replace the last message (the assistant reply we are building).
   function updateLastMessage(patch: Partial<ChatMessage>) {
     setMessages((prev) => {
       const copy = [...prev];
@@ -68,7 +66,6 @@ export function ChatPanel({
     let assistantText = "";
     const tools: ToolStatus[] = [];
 
-    // Read the canvas right now, so the test uses your latest (even unsaved) changes.
     const definition = useCanvasStore.getState().getDefinition();
 
     await streamAgentRun(agentId, { message: text, conversationId, definition }, (event) => {

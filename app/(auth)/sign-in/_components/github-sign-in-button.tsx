@@ -7,10 +7,6 @@ import { GithubIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
-/**
- * Submit button for the sign-in form. Must be rendered inside a <form>
- * whose action is the `signIn` server action.
- */
 export function GithubSignInButton() {
   const { pending } = useFormStatus();
 

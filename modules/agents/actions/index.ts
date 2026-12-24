@@ -16,17 +16,10 @@ function assertId(value: unknown, label: string): asserts value is string {
   }
 }
 
-/**
- * Copies a definition into plain JSON for a jsonb column. `tools[].config` is typed
- * `unknown`, so this also drops anything JSON can't hold (undefined, functions).
- */
 function toJson(definition: DraftDefinition) {
   return JSON.parse(JSON.stringify(definition));
 }
 
-/**
- * Lists the signed-in user's agents, most recently updated first.
- */
 export async function listAgents() {
   const { user } = await requireAuth();
 
@@ -36,22 +29,15 @@ export async function listAgents() {
     .all();
 }
 
-/**
- * Returns one of the signed-in user's agents, or null if it doesn't exist or belongs to someone else.
- */
 export async function fetchAgent(agentId: string) {
   assertId(agentId, "agent id");
   const { user } = await requireAuth();
 
   const agent = await db.orm.public.Agent.where({ id: agentId, userId: user.id }).first();
-  // Fail through the query error UI instead of overwriting an unreadable draft.
   if (agent) readDefinition(agent.draftDefinition);
   return agent;
 }
 
-/**
- * Creates an empty agent with the default definition. Returns the new agent's id.
- */
 export async function createBlankAgent() {
   const { user } = await requireAuth();
 
@@ -64,7 +50,6 @@ export async function createBlankAgent() {
   return { id: agent.id };
 }
 
-/** Fields of an agent the owner can change. Everything is optional; send only what changed. */
 type AgentUpdate = {
   name?: string;
   description?: string;
@@ -136,10 +121,6 @@ function readCanvas(value: unknown) {
   return JSON.parse(json);
 }
 
-/**
- * Updates one of the signed-in user's agents with the fields given.
- * Returns the updated agent, or null if it doesn't exist or belongs to someone else.
- */
 export async function updateAgent(agentId: string, changes: AgentUpdate) {
   assertId(agentId, "agent id");
   const { user } = await requireAuth();
@@ -148,7 +129,6 @@ export async function updateAgent(agentId: string, changes: AgentUpdate) {
     throw new Error("Invalid changes.");
   }
 
-  // Copy only the fields an owner may edit, so ids and ownership can't be changed.
   const data: {
     name?: string;
     description?: string;
@@ -178,10 +158,6 @@ export async function updateAgent(agentId: string, changes: AgentUpdate) {
   return db.orm.public.Agent.where({ id: agentId, userId: user.id }).update(data);
 }
 
-/**
- * Deletes one of the signed-in user's agents.
- * Returns the deleted agent's id, or null if it doesn't exist or belongs to someone else.
- */
 export async function deleteAgent(agentId: string) {
   assertId(agentId, "agent id");
   const { user } = await requireAuth();
@@ -191,9 +167,6 @@ export async function deleteAgent(agentId: string) {
   return deleted ? { id: deleted.id } : null;
 }
 
-/**
- * Creates an agent from one of the built-in templates. Returns the new agent's id.
- */
 export async function createFromTemplate(templateId: string) {
   assertId(templateId, "template id");
   const template = getTemplate(templateId);

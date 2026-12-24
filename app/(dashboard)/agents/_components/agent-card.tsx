@@ -78,7 +78,6 @@ export function AgentCard({ agent }: AgentCardProps) {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              {/* Once deleted, this card (and the dialog) disappears from the list. */}
               <AlertDialogAction
                 variant="destructive"
                 disabled={deleteAgent.isPending}

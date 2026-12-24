@@ -20,8 +20,6 @@ type WorkflowContext = {
 export function compileWorkflow(def: BuilderDefinition, ctx: WorkflowContext) {
   validateGraph(def);
 
-  // Our node names come from the saved graph, so they are plain strings.
-  // The last type argument (`string`) tells LangGraph any string is a valid node name.
   const builder = new StateGraph<
     typeof WorkflowState,
     typeof WorkflowState.State,

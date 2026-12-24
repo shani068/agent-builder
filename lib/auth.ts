@@ -9,7 +9,6 @@ export const auth = betterAuth({
     github: {
       clientId: process.env.GITHUB_CLIENT_ID as string,
       clientSecret: process.env.GITHUB_CLIENT_SECRET as string,
-      // GitHub already includes read:user and user:email by default.
       scope: ["repo"],
     },
   },

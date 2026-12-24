@@ -6,7 +6,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requireAuth } from "@/modules/auth/actions";
 import { SignOutButton } from "@/app/(auth)/sign-in/_components/sign-out-button";
 
-/** Reads the session, so it must stay inside <Suspense>. */
 async function UserBar() {
   const { user } = await requireAuth();
 

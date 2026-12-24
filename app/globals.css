@@ -131,7 +131,6 @@
     @apply font-sans;
   }
 }
-/* Theme toggle: replace the default crossfade with the circular reveal */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;

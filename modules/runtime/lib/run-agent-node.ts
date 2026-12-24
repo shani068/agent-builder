@@ -56,8 +56,6 @@ export async function runAgentNode({
   let finalText = "";
 
   while (true) {
-    // Stream the reply so the user sees text as it is generated.
-    // Each chunk is a small piece; we join them into one full message.
     let response: AIMessageChunk | undefined;
 
     for await (const chunk of await modelWithTools.stream(messages, { signal })) {
@@ -77,7 +75,6 @@ export async function runAgentNode({
 
     const toolCalls = response.tool_calls ?? [];
 
-    // No tool calls means the model is done answering.
     if (toolCalls.length === 0) {
       return finalText;
     }

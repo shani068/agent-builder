@@ -1,7 +1,5 @@
 // use prisma-8
 
-// ---------- Better Auth models ----------
-
 model User {
   id            String    @id
   name          String

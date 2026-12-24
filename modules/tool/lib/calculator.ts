@@ -1,7 +1,6 @@
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
 
-// Parse only arithmetic. Model input is never evaluated as JavaScript.
 function calculate(expression: string) {
   const tokens = expression.match(/\d+(?:\.\d*)?|\.\d+|\*\*|[^\s]/g) ?? [];
   let index = 0;

@@ -10,8 +10,6 @@ function isPublic(address: string) {
     (ip.kind() === "ipv4" || ip.match(ipaddr.IPv6.parse("2000::"), 3));
 }
 
-// Pin the connection to a checked address. Keep the original hostname for TLS
-// and Host, and never forward custom headers to a redirect target.
 export async function publicRequest(
   url: URL,
   method: string,

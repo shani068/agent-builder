@@ -18,7 +18,6 @@ export function ModeToggle({ className }: { className?: string }) {
       return;
     }
 
-    // Reveal the new theme as a circle growing out of the button.
     const { left, top, width, height } =
       event.currentTarget.getBoundingClientRect();
     const x = left + width / 2;
@@ -64,7 +63,6 @@ export function ModeToggle({ className }: { className?: string }) {
       )}
     >
       <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true">
-        {/* A dark circle slides over the sun to carve out the crescent moon. */}
         <mask id={maskId}>
           <rect width="24" height="24" fill="white" />
           <circle
