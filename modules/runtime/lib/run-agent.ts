@@ -20,12 +20,10 @@ export async function runAgentStream(
   const result = await graph.invoke(
     {
       userMessage,
-      // Memory on = the agent sees earlier messages. Memory off = every message starts fresh.
       history: definition.memory.enabled ? history : [],
       output: "",
       stepCount: 0,
     },
-    // Stop the whole run if it takes longer than the agent's time limit.
     { signal }
   );
 

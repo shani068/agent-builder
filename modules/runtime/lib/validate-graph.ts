@@ -1,7 +1,5 @@
 import type { BuilderDefinition } from "@/modules/workflows/lib/schema";
 
-// The editor supports one Start → Agent → End path. Disconnected drafts can
-// still be saved, but they must never run with implicit or extra connections.
 export function validateGraph(def: BuilderDefinition) {
   const start = def.nodes.find((node) => node.type === "start");
   const agent = def.nodes.find((node) => node.type === "agent");

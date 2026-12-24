@@ -56,8 +56,6 @@ export function defaultCustomToolConfig(): CustomToolConfig {
   };
 }
 
-// OpenAI only allows letters, numbers, "_" and "-" in tool names.
-// "My Weather Tool!" becomes "my_weather_tool".
 export function toToolName(name: string) {
   const cleaned = name
     .trim()

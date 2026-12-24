@@ -13,7 +13,6 @@ export const readWebpageTool = tool(
     const client = tavily({ apiKey });
     let data = await client.extract([url], { format: "text" });
 
-    // Basic extract cannot fetch some JS-rendered sites (Tavily: "Failed to fetch url").
     if (data.results.length === 0) {
       data = await client.extract([url], {
         format: "text",

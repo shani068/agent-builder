@@ -7,7 +7,6 @@ export type AgentTemplate = {
   icon: string;
   welcomeMessage: string;
   starterPrompts: string[];
-  /** Returns a fresh copy, so agents never share one definition object. */
   definition: () => AgentDefinition;
 };
 

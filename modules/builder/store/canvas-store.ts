@@ -100,7 +100,6 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
 
     set({
       nodes: changes.applyTo(get().nodes),
-      // React Flow also sends "select" and "dimensions" changes, which are not real edits.
       isDirty: get().isDirty || changes.toArray().some((c) => c.type === "position" || c.type === "remove"),
     });
   },
@@ -122,7 +121,6 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     });
   },
 
-  // Clicking a node selects it and opens the settings drawer.
   selectNode(nodeId) {
     set({
       selectedNodeId: nodeId,
@@ -131,7 +129,6 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     });
   },
 
-  // Clicking a custom tool badge opens its settings.
   selectTool(index) {
     set({
       selectedNodeId: getAgentNode(get().nodes)?.id ?? null,

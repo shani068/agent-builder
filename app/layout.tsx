@@ -30,7 +30,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       )}
       suppressHydrationWarning
     >
-      {/* Browser extensions can add attributes to body before hydration. */}
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <Provider>
           {children}

@@ -8,9 +8,6 @@ import { auth } from "@/lib/auth";
 const SIGN_IN_ROUTE = "/sign-in";
 const HOME_ROUTE = "/agents";
 
-/**
- * Starts the GitHub OAuth flow and sends the user to GitHub's consent screen.
- */
 export async function signIn() {
   const { url } = await auth.api.signInSocial({
     body: {
@@ -26,9 +23,6 @@ export async function signIn() {
   redirect(url);
 }
 
-/**
- * Ends the current session and sends the user to the sign-in page.
- */
 export async function signOut() {
   await auth.api.signOut({
     headers: await headers(),
@@ -37,10 +31,6 @@ export async function signOut() {
   redirect(SIGN_IN_ROUTE);
 }
 
-/**
- * Returns the current session, or redirects to the sign-in page if there is none.
- * Use in pages, layouts and actions that need a signed-in user.
- */
 export async function requireAuth() {
   const session = await auth.api.getSession({
     headers: await headers(),
@@ -53,9 +43,6 @@ export async function requireAuth() {
   return session;
 }
 
-/**
- * Redirects signed-in users away (e.g. from the sign-in page).
- */
 export async function requireUnAuth() {
   const session = await auth.api.getSession({
     headers: await headers(),

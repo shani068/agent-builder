@@ -6,8 +6,6 @@ import { runAgentStream } from "@/modules/runtime/lib/run-agent";
 import { builderDefinitionSchema } from "@/modules/workflows/lib/schema";
 import { loadBuilderDefinition } from "@/modules/workflows/lib/migrate-v1";
 
-// What the chat panel sends us. `definition` is the (maybe unsaved) canvas.
-// If it is missing we fall back to the agent's saved draft.
 const runRequestSchema = z.object({
   message: z.string().trim().min(1, "Message cannot be empty").max(20000),
   conversationId: z.string().min(1).max(64).optional(),
@@ -172,7 +170,6 @@ export async function POST(
         send({ type: "run_completed", conversationId: conversationIdToUse });
       } catch (err) {
         if (signal.aborted) return;
-        // Provider errors can contain credentials or request data.
         const error = err instanceof Error && err.name === "TimeoutError"
           ? "The agent timed out."
           : "The agent could not finish. Check the model, tools and server configuration.";

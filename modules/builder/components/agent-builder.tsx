@@ -54,15 +54,11 @@ export function AgentBuilder({ agent }: AgentBuilderProps) {
   const hasUnsavedChanges =
     isCanvasDirty || name !== saved.name || description !== saved.description;
 
-  // Load this agent's saved graph into the canvas.
-  // We only re-run this when you open a different agent, not after every save,
-  // so your selection and open drawers don't reset.
   useEffect(() => {
     init(agent.draftDefinition, agent.canvas);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agent.id]);
 
-  // Warn before closing the tab or refreshing with unsaved work.
   useEffect(() => {
     if (!hasUnsavedChanges) return;
 
@@ -155,7 +151,6 @@ export function AgentBuilder({ agent }: AgentBuilderProps) {
         <AgentCanvas />
       </main>
 
-      {/* Hide the tools drawer while settings are open (e.g. right after adding a custom tool). */}
       <Drawer open={toolsOpen && !settingsOpen} onOpenChange={setToolsOpen} swipeDirection="left">
         <DrawerContent className="max-w-sm">
           <DrawerHeader>

@@ -10,9 +10,6 @@ import { signIn } from "@/modules/auth/actions";
 
 import { GithubSignInButton } from "./github-sign-in-button";
 
-/**
- * A small agent graph (you → agent → tools) that doubles as the product mark.
- */
 function AgentGraph() {
   return (
     <svg
@@ -27,16 +24,13 @@ function AgentGraph() {
         <path d="M138 32 C160 32 162 50 186 50" />
       </g>
 
-      {/* You */}
       <circle cx="22" cy="32" r="8" className="fill-background" stroke="currentColor" strokeWidth="1.5" />
       <circle cx="22" cy="32" r="3" fill="currentColor" />
 
-      {/* Agent */}
       <rect x="82" y="16" width="56" height="32" rx="10" className="fill-primary" />
       <circle cx="101" cy="32" r="3" className="fill-primary-foreground" />
       <circle cx="119" cy="32" r="3" className="fill-primary-foreground" />
 
-      {/* Tools */}
       <rect x="186" y="6" width="16" height="16" rx="4" className="fill-background" stroke="currentColor" strokeWidth="1.5" />
       <rect x="186" y="42" width="16" height="16" rx="4" className="fill-background" stroke="currentColor" strokeWidth="1.5" />
     </svg>
